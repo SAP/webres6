@@ -18,7 +18,7 @@ appVersion: "1.12.0"
 
 dependencies:
   - name: selenium-grid
-    version: 0.59.1
+    version: 0.65.1
     repository: "https://www.selenium.dev/docker-selenium"
     condition: selenium.deploy
   - name: valkey

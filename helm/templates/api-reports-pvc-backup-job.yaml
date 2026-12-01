@@ -36,6 +36,9 @@ spec:
             - name: reports-backup
               persistentVolumeClaim:
                 claimName: {{ required "api.reports.PVCbackupClaimName is required when api.reports.PVCbackup is enabled" .Values.api.reports.PVCbackupClaimName }}
+            {{- if .Values.api.awsRoleARN }}
+            {{- include "webres6.irsa.volume" . | nindent 12 }}
+            {{- end }}
           containers:
             - name: reports-backup
               image: {{ .Values.api.image.repository | default .Values.image.repository }}{{ .Values.api.image.name | default "webres6-api" }}:{{ .Values.api.image.tag | default .Values.image.tag | default "latest" }}
@@ -70,6 +73,9 @@ spec:
                 - name: AWS_REGION
                   value: {{ .Values.api.awsRegion | quote }}
                 {{- end }}
+                {{- if .Values.api.awsRoleARN }}
+                {{- include "webres6.irsa.env" . | nindent 16 }}
+                {{- end }}
                 {{- if .Values.api.archiveDir }}
                 - name: ARCHIVE_DIR
                   value: {{ .Values.api.archiveDir | quote }}
@@ -80,6 +86,9 @@ spec:
                   {{- if .Values.api.reports.PVCbackupPathPrefix }}
                   subPath: {{ .Values.api.reports.PVCbackupPathPrefix | quote }}
                   {{- end }}
+                {{- if .Values.api.awsRoleARN }}
+                {{- include "webres6.irsa.volumeMount" . | nindent 16 }}
+                {{- end }}
               {{- with .Values.api.securityContext }}
               securityContext:
                 {{- toYaml . | nindent 16 }}
