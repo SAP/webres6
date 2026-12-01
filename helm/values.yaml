@@ -40,6 +40,7 @@ serverconfig:
     - ".internal"
     - ".local"
     - ".invalid"
+    - ".example"
     - "example.com"
     - "example.org"
 
@@ -55,18 +56,18 @@ api:
     type: ClusterIP
     port: 80
   # crawl performance
-  crawlJobs: 8          # concurrent selenium crawl jobs
+  crawlJobs: 16         # concurrent selenium crawl jobs
   timeout:
-    crawl: 180          # max seconds for a full crawl/dnsprobe/whois job
+    crawl: 240          # max seconds for a full crawl/dnsprobe/whois job
     seleniumMax: 60     # max seconds for individual selenium operations
-    seleniumMin: 20     # min seconds for individual selenium operations
-  clientRetryBaseTime: 10  # seconds between client retries while a report is in progress
-  gunicornThreads: 32
+    seleniumMin: 30     # min seconds for individual selenium operations
+  clientRetryBaseTime: 5   # seconds between client retries while a report is in progress
+  gunicornThreads: 48
   # whois
   whois:
     enabled: true
     jobs: 32            # concurrent whois lookups; high values may trigger rate limiting
-    cacheTTL: "86400"
+    cacheTTL: "259200"
   # storage
   awsSecret: ""         # Kubernetes secret name with accessKeyID and secretAccessKey keys; leave empty when using IRSA/EKS Pod Identity
   awsRegion: ""         # AWS region (e.g. "eu-central-1"); required for S3 access when not using IMDS (IRSA / IPv6-only clusters)
@@ -81,19 +82,19 @@ api:
     tokenAudience: "sts.amazonaws.com"  # projected token audience; EKS: sts.amazonaws.com, Gardener: cluster-specific
   s3Bucket: ""
   s3Endpoint: ""
-  s3DeliveryStrategy: "presigned"  # "public", "presigned", or "private"
+  s3DeliveryStrategy: "private"  # "public", "presigned", or "private"
   s3PresignedExpiry: 3600          # seconds; only used when s3DeliveryStrategy is "presigned"
   resultCDNTemplate: ""
   results:
-    cacheTTL: "180"
-    errorCacheTTL: "90"
+    cacheTTL: "300"
+    errorCacheTTL: "300"
     archiveTTL: "7776000"
   # scoreboard
   scoreboard:
     enabled: true
     defaultLimit: 15     # SCOREBOARD_DEFAULT_LIMIT: entries returned by /res6/scoreboard by default
     requestLimit: 1024   # SCOREBOARD_REQUEST_LIMIT: max entries a client may request
-    S3backup: true
+    S3backup: false
     S3backupSchedule: "@daily"
     PVCbackup: false
     PVCbackupSchedule: "@daily"
@@ -122,7 +123,7 @@ api:
       memory: "512Mi"
     limits:
       cpu: "1000m"
-      memory: "1024Mi"
+      memory: "2048Mi"
   podAnnotations: {}
   podLabels: {}
   podSecurityContext: {}
@@ -226,7 +227,7 @@ viewer:
   archiveSrc: ""
   # Route /res6 (and /dnsprobe) through the viewer nginx instead of directly to the API service.
   # When true, the viewer's proxy_cache layer is active for external API traffic.
-  cacheApiRequests: false
+  cacheApiRequests: true
   cacheMaxSize: "2g"
   service:
     type: ClusterIP
@@ -282,7 +283,7 @@ dnsprobe:
 
 # MCP server (streamable-http transport) configuration
 mcp:
-  enabled: false
+  enabled: true
   image:
     repository: ""      # overrides image.repository; must end with a slash if set
     name: webres6-mcp
