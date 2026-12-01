@@ -15,6 +15,7 @@ spec:
   selector:
     matchLabels:
       {{- include "webres6.selectorLabels" . | nindent 6 }}
+      app: webres6-api
   template:
     metadata:
       annotations:

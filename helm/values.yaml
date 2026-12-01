@@ -101,7 +101,10 @@ api:
     PVCbackupClaimName: ""       # required when PVCbackup: true
     PVCbackupPathPrefix: ""      # subdirectory within the PVC to write into
     backupHistoryLimit: 3
-    backupResources: {}
+    backupResources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
   # reports archive backup to PVC
   reports:
     PVCbackup: false
@@ -109,7 +112,10 @@ api:
     PVCbackupClaimName: ""       # required when PVCbackup: true
     PVCbackupPathPrefix: ""      # subdirectory within the PVC to write into
     backupHistoryLimit: 3
-    backupResources: {}
+    backupResources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
   # scaling
   replicas: 1
   autoscaling:

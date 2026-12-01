@@ -12,6 +12,7 @@ spec:
   selector:
     matchLabels:
       {{- include "webres6.selectorLabels" . | nindent 6 }}
+      app: webres6-dnsprobe
   template:
     metadata:
       {{- with .Values.dnsprobe.podAnnotations }}
