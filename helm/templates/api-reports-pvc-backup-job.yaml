@@ -92,7 +92,7 @@ spec:
           nodeSelector:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.affinity }}
+          {{- with (coalesce .Values.api.reports.backupAffinity .Values.affinity) }}
           affinity:
             {{- toYaml . | nindent 12 }}
           {{- end }}

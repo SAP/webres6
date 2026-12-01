@@ -12,8 +12,8 @@ SPDX-License-Identifier = "CC-BY-4.0"
 SPDX-FileType = "DOCUMENTATION"
 
 [[annotations]]
-path = [".gitignore", "**/.dockerignore", "helm/.helmignore", "helm/values.yaml", "helm/templates/_helpers.tpl", "viewer/unicorn.css", "viewer/package.json", "viewer/package-lock.json"]
-SPDX-FileCopyrightText = "2025 SAP SE"
+path = [".gitignore", "**/.dockerignore", "helm/.helmignore", "helm/values.yaml", "helm/templates/_helpers.tpl", "helm/environments/test.yaml", "viewer/unicorn.css", "viewer/package.json", "viewer/package-lock.json"]
+SPDX-FileCopyrightText = "2026 SAP SE"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
