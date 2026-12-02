@@ -73,6 +73,25 @@ async def report_dns_trace(report_id: str, hostname: str) -> str:
 
 
 @mcp.resource(
+    "webres6://report/{report_id}/host/{hostname}/happy_eyeballs",
+    name="webres6 Happy Eyeballs attempts",
+    description=(
+        "Full Happy Eyeballs summary for one host: ipv4_succeeded, ipv6_succeeded, "
+        "and the raw attempts list (each attempt: ip, port, family, protocol, "
+        "start_us/end_us timestamps, net_error, succeeded). "
+        "An empty attempts list means the connection was coalesced or reused — no race was run."
+    ),
+    mime_type="application/json",
+)
+async def report_happy_eyeballs(report_id: str, hostname: str) -> dict:
+    full = await fetch_full_report(report_id)
+    host = full.get("hosts", {}).get(hostname)
+    if host is None:
+        return {"error": f"hostname {hostname!r} not found in report {report_id}"}
+    return host.get("happy_eyeballs") or {}
+
+
+@mcp.resource(
     "webres6://report/{report_id}/screenshot",
     name="webres6 report screenshot",
     description="PNG screenshot of the crawled page. Only present if the crawl was run with screenshot != none.",

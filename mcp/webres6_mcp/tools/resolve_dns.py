@@ -11,7 +11,7 @@ from webres6_mcp.config import DNSPROBE_URL
 _HOSTNAME_RE = re.compile(r'^[A-Za-z0-9._-]{1,253}\Z')
 
 dns_hint = """
-    For hosts that are not IPv6-only ready or the test was inconclusive,
+    For hosts that are not resolvable over IPv6-only DNS or if the former test was inconclusive,
     the report will contain a "unbound_trace" field with the full libunbound
     trace of the DNS resolution process to allow debugging and reasoning on the failure cause.
     This trace is base64 encoded and usually quite large.

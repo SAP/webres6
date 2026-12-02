@@ -54,10 +54,14 @@ mcp = MCPServer(
     "webres6",
     instructions=(
         "Tools for checking IPv6-only readiness of web pages and DNS hostnames. "
-        "Use check_website_ipv6_readiness to analyse a full URL, resolve_dns_v6only to probe a "
-        "single hostname, get_website_scoreboard to see recent results, and get_report to "
-        "retrieve a previously stored report by ID. "
-        "NAT64 addresses in reports are an artifact of the test environment and should be treated as IPv4."
+        "Use check_website_ipv6only_readiness to analyse a full URL, "
+        "resolve_dns_v6only to probe a single hostname, and "
+        "get_websites_IPv6only_scoreboard to see recent results. "
+        "Stored reports are retrieved via the webres6://report/{report_id} resources. "
+        "NAT64 addresses (address_family 'NAT64') are NOT evidence of IPv6 support — they are "
+        "IPv4 destinations reached via the test environment's NAT64 gateway. "
+        "A host is IPv6-only ready only if it has at least one native IPv6 address; "
+        "NAT64 addresses do not count towards readiness."
     ),
     lifespan=lifespan,
     # Tell MCP clients they may cache resources/read responses. Reports are
