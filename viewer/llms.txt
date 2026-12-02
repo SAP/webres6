@@ -29,6 +29,7 @@ the project repository at https://github.com/SAP/webres6.
 - `webres6://report/{report_id}/summary` — top-level scores and counts only.
 - `webres6://report/{report_id}/host/{hostname}` — full host subtree including IP addresses, DNS status, WHOIS.
 - `webres6://report/{report_id}/host/{hostname}/dns_trace` — Unbound trace for DNS delegation failures.
+- `webres6://report/{report_id}/host/{hostname}/happy_eyeballs` — full Happy Eyeballs dict: ipv4_succeeded, ipv6_succeeded, and the raw attempts list (ip, port, family, protocol, timing, net_error).
 - `webres6://report/{report_id}/screenshot` — PNG screenshot (when captured).
 
 ## REST API
