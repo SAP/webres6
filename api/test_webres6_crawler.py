@@ -56,6 +56,35 @@ class TestSplitHostname(unittest.TestCase):
         self.assertEqual(domain, 'example.com')
 
 
+class TestNewAttempt(unittest.TestCase):
+    """_new_attempt must canonicalize the endpoint IP to the same rendering
+    gen_json uses for a report's 'ips' keys, so a Happy Eyeballs attempt can be
+    string-matched to the host IP that served it."""
+
+    def _ip(self, endpoint):
+        return webres6_crawler._new_attempt(endpoint, 'TCP', 0)['ip']
+
+    def test_nat64_rendered_as_dotted(self):
+        # Chrome logs the NAT64 address in hex; the report key uses the patched
+        # dotted form — _new_attempt must match the report key.
+        self.assertEqual(self._ip('[64:ff9b::82d6:909f]:443'),
+                         '64:ff9b::130.214.144.159')
+
+    def test_ipv4_mapped_rendered_as_dotted(self):
+        self.assertEqual(self._ip('[::ffff:c000:201]:443'),
+                         '::ffff:192.0.2.1')
+
+    def test_plain_ipv6_compressed(self):
+        self.assertEqual(self._ip('[2001:0db8:0000:0000:0000:0000:0000:0001]:443'),
+                         '2001:db8::1')
+
+    def test_ipv4_unchanged(self):
+        self.assertEqual(self._ip('192.0.2.1:443'), '192.0.2.1')
+
+    def test_unparseable_ip_passed_through(self):
+        self.assertIsNone(self._ip(None))
+
+
 class TestBuildSeleniumClientConfig(unittest.TestCase):
     """Covers the per-connection ClientConfig builder for both auth modes."""
 
