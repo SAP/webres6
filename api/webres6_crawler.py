@@ -564,6 +564,16 @@ def _endpoint_family(address):
 
 def _new_attempt(ip_endpoint, protocol, start_us):
     ip, port = _split_endpoint(ip_endpoint)
+    # Canonicalize to the same rendering gen_json uses for the report's 'ips' keys
+    # (str(ip_address(...)), incl. the NAT64/IPv4-mapped __str__ patch) so consumers
+    # can string-match an attempt to the host IP that served it. Chrome's net-log
+    # writes NAT64/mapped addresses in hex (64:ff9b::82d6:909f); the report key is the
+    # patched dotted form (64:ff9b::130.214.144.159) — without this they never match.
+    if ip is not None:
+        try:
+            ip = str(ip_address(ip))
+        except ValueError:
+            pass
     return {
         'ip': ip,
         'port': port,
@@ -593,17 +603,19 @@ def analyze_happy_eyeballs(hosts, netlog_events):
     """Reconstruct Happy Eyeballs v3 races and fold a per-host summary into hosts.
 
     Under HappyEyeballsV3 the race is run by an HTTP_STREAM_POOL attempt manager.
-    Events are grouped by net-log source id (id2.local); each group yields a
-    connection record (keyed to a hostname via the manager's destination) with:
-      - dns_endpoints: the resolved candidate endpoints (DNS_RESOLUTION_FINISHED)
-      - attempts: one unified list of connection attempts, each with ip and port
-        (split from the net-log endpoint), family ('IPv4'/'IPv6'), protocol ('QUIC'
-        for HTTP/3, else 'TCP'; the trace does not carry the negotiated H2/H1 — that
-        lives in response.protocol), start/end timing and net_error outcome
+    Events are grouped by net-log source id (id2.local), but a single source id is
+    REUSED across the successive attempt managers a pool drives — one per destination
+    — so a source interleaves attempts to several hosts. Each manager is bracketed by
+    an ATTEMPT_MANAGER_ALIVE begin (ph='b', carrying stream_key.destination) / end
+    (ph='e') pair, so every attempt is tagged with the destination live when it
+    STARTED and later aggregated by that per-attempt hostname. Each attempt records
+    ip and port (split from the net-log endpoint), family ('IPv4'/'IPv6'), protocol
+    ('QUIC' for HTTP/3, else 'TCP'; the trace does not carry the negotiated H2/H1 —
+    that lives in response.protocol), start/end timing and net_error outcome.
 
     TCP START/END are instant events logged on the manager's source and carrying
     ip_endpoint, the attempt's own net-log source id (source_dependency), and (on
-    END) net_error (explicitly 0 on success). Because all of a host's TCP attempts
+    END) net_error (explicitly 0 on success). Because all of a manager's TCP attempts
     share this one source and interleave, START↔END are paired by that source id
     (not by arrival order or endpoint), and an unmatched START/END is tolerated.
     A TCP attempt succeeded iff its END net_error == 0. QUIC attempts come from the
@@ -613,8 +625,8 @@ def analyze_happy_eyeballs(hosts, netlog_events):
     succeeded iff its END carries no net_error. The response-IP signal (used_families)
     is still folded in to cover coalesced/reused connections that run no race at all.
 
-    Each host's attempts (aggregated across its net-log sources) are stored on the
-    matching host as a happy_eyeballs summary (mutates hosts in place): the raw
+    Each host's attempts (aggregated across every manager tagged with it) are stored
+    on the matching host as a happy_eyeballs summary (mutates hosts in place): the raw
     attempts plus ipv4_succeeded/ipv6_succeeded (a connection of that family either
     established in the race or actually served the host). ipv6_available (from
     HOST_RESOLVER_MANAGER_IPV6_REACHABILITY_CHECK) is returned, not stored per host
@@ -638,11 +650,18 @@ def analyze_happy_eyeballs(hosts, netlog_events):
                 ipv6_available = val
                 break
 
-    connections = []
+    # Each attempt is tagged with the destination of the attempt manager that was
+    # live when the attempt STARTED. Chrome reuses a single net-log source id for
+    # the successive attempt managers (one per destination) that a pool drives over
+    # its lifetime; each manager is bracketed by an ATTEMPT_MANAGER_ALIVE begin
+    # (ph='b', carrying stream_key.destination) / end (ph='e') pair. A source
+    # therefore interleaves attempts to several hosts, so keying the whole source to
+    # its first destination would misattribute every later manager's attempts — e.g.
+    # Chrome's background googleapis.com races leaking onto the page's own host as
+    # phantom "unused" candidates. We segment by those begin/end markers instead.
+    tagged_attempts = []
     for sid, evs in by_source.items():
-        dns_endpoints = None
-        hostname = None
-        attempts = []
+        current_host = None     # destination of the manager currently live on this source
         open_by_id = {}         # TCP attempt source id -> open attempt (robust to interleaving)
         open_quic = {}          # QUIC attempt source id -> open attempt (ALIVE begin/end share it)
         for e in evs:
@@ -650,23 +669,18 @@ def analyze_happy_eyeballs(hosts, netlog_events):
             params = e.get('args', {}).get('params', {}) or {}
 
             if name == 'HTTP_STREAM_POOL_ATTEMPT_MANAGER_ALIVE':
-                # the manager's own source carries the destination, so no
-                # source-dependency chasing is needed to key the race to a host.
-                hostname = hostname or _event_hostname(params)
-
-            elif name == 'HTTP_STREAM_POOL_ATTEMPT_MANAGER_DNS_RESOLUTION_FINISHED':
-                dns_endpoints = params.get('endpoints', dns_endpoints)
+                # begin carries this manager's stream_key.destination; end clears it
+                # so attempts logged between managers aren't misattributed.
+                current_host = _event_hostname(params) if ph == 'b' else None
 
             elif name == 'HTTP_STREAM_POOL_TCP_BASED_ATTEMPT_START':
-                # START/END are both logged on the manager's source, so every TCP
-                # attempt shares this bucket and they interleave freely. Each event
-                # carries the attempt's own net-log source under source_dependency, so
-                # pair START↔END by that id rather than by arrival order or endpoint
-                # (two attempts to the same endpoint, or out-of-order ENDs, would break
-                # any positional/FIFO pairing).
+                # START/END both land on the manager's source and interleave freely.
+                # Each carries the attempt's own net-log source under source_dependency,
+                # so pair START↔END by that id rather than by arrival order or endpoint.
                 aid = (params.get('source_dependency') or {}).get('id')
                 attempt = _new_attempt(params.get('ip_endpoint'), 'TCP', e.get('ts'))
-                attempts.append(attempt)
+                attempt['hostname'] = current_host
+                tagged_attempts.append(attempt)
                 if aid is not None:
                     open_by_id[aid] = attempt
 
@@ -675,7 +689,8 @@ def analyze_happy_eyeballs(hosts, netlog_events):
                 attempt = open_by_id.pop(aid, None) if aid is not None else None
                 if attempt is None:     # END whose START we never captured
                     attempt = _new_attempt(params.get('ip_endpoint'), 'TCP', None)
-                    attempts.append(attempt)
+                    attempt['hostname'] = current_host
+                    tagged_attempts.append(attempt)
                 ne = params.get('net_error')
                 attempt['end_us'] = e.get('ts')
                 attempt['net_error'] = ne
@@ -683,14 +698,13 @@ def analyze_happy_eyeballs(hosts, netlog_events):
 
             elif name == 'HTTP_STREAM_POOL_QUIC_ATTEMPT_ALIVE' and ph == 'b':
                 # each QUIC attempt is logged on its OWN net-log source, so the ALIVE
-                # begin/end share this bucket's source id (id2.local) — pair them by it,
-                # the same "key by the attempt's own source" rule as TCP (which shares
-                # the manager source and so must key on source_dependency instead). The
-                # begin (ctor) carries the endpoint and target host.
+                # begin/end share this bucket's source id (id2.local) — pair them by it.
+                # The begin (ctor) carries the endpoint and its own target host; fall
+                # back to the current manager segment's host if the ctor omitted it.
                 qid = (e.get('id2') or {}).get('local')
-                hostname = hostname or _event_hostname(params)
                 attempt = _new_attempt(params.get('ip_endpoint'), 'QUIC', e.get('ts'))
-                attempts.append(attempt)
+                attempt['hostname'] = _event_hostname(params) or current_host
+                tagged_attempts.append(attempt)
                 if qid is not None:
                     open_quic[qid] = attempt
             elif name == 'HTTP_STREAM_POOL_QUIC_ATTEMPT_ALIVE' and ph == 'e':
@@ -706,23 +720,13 @@ def analyze_happy_eyeballs(hosts, netlog_events):
                     attempt['net_error'] = 0 if ne is None else ne
                     attempt['succeeded'] = bool(ne is None or ne == 0)
 
-        if dns_endpoints is None and not attempts:
-            continue  # not an attempt-manager source
-
-        # Store connection record for this source.
-        connections.append({
-            'source_id': sid,
-            'hostname': hostname,
-            'dns_endpoints': dns_endpoints,
-            'attempts': attempts,
-        })
-
-    # Attach a happy_eyeballs summary to every host. A host's activity is split across
-    # several net-log sources — the TCP attempt manager and each QUIC attempt are
-    # separate sources (hence separate connection records) that all resolve to the
-    # same hostname — so we aggregate every source's attempts per host. Hosts served
-    # over a coalesced/reused connection have no own race (attempts == []) but are
-    # still summarised via the response data.
+    # Attach a happy_eyeballs summary to every host. Attempts are aggregated by the
+    # destination each was tagged with (above), so a pool's attempts to other hosts
+    # (e.g. background googleapis.com races sharing the same net-log source) do not
+    # leak onto the page's host. Attempts tagged with a host that served no resource
+    # are dropped (not in `hosts`). Hosts served over a coalesced/reused connection
+    # have no race of their own (attempts == []) but are still summarised via the
+    # response data.
     #
     # *_succeeded means a family's connection either established in the race or
     # actually served the host. The race gives net_error == 0 for both TCP (explicit)
@@ -731,10 +735,10 @@ def analyze_happy_eyeballs(hosts, netlog_events):
     # actually served a response (used_families, from the response IPs) also counts —
     # this covers connections reused via coalescing, which run no race of their own.
     by_host = {}
-    for conn in connections:
-        h = conn.get('hostname')
+    for a in tagged_attempts:
+        h = a.pop('hostname', None)     # strip the internal routing tag from the stored attempt
         if h in hosts:
-            by_host.setdefault(h, []).extend(conn['attempts'])
+            by_host.setdefault(h, []).append(a)
     for h, info in hosts.items():
         attempts = by_host.get(h, [])
         used_families = {ip_family(ip) for ip in info['ips'] if hasattr(ip, 'version')}
