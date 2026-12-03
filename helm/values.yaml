@@ -6,7 +6,7 @@ fullnameOverride: ""
 
 # Image pull secrets for private registries
 imagePullSecrets:
-  - name: hyperspace-docker
+#  - name: my-registry-secret
 
 # Default image for all services unless overridden per-service
 image:
