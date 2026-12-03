@@ -25,11 +25,10 @@ Once you have the report, present the findings as follows:
    if they diverge.
 2. Show a table of all hosts grouped by readiness verdict (ready / not ready) — not by address
    family, since a host may have several addresses of different families and the verdict is
-   per host. For each host show the resources loaded, the address families of its IPs, and the
-   hosting provider from WHOIS. NAT64 addresses are IPv4-only destinations reached via the
-   NAT64 gateway — they do NOT count as IPv6 support; show them as IPv4 and strip the
-   '64:ff9b::' prefix for readability. Always take the verdict from the tool's report rather
-   than inferring it from the IP addresses alone.
+   per host. For each host show the resources loaded, the address families of its IPs (treat
+   NAT64 addresses as IPv4 and strip the '64:ff9b::' prefix — do not explain NAT64 or show it
+   in the table unless the user asks), and the hosting provider from WHOIS.
+   Always take the verdict from the tool's report rather than inferring it from the IP addresses alone.
 3. For hosts that are not IPv6-only ready, state whether they are first-party (their eTLD+1
    matches the report's `domain`) or third-party, and give hints about what it would take to
    fix the issue. For DNS failures consult the host's dns_trace resource; for connection-level
