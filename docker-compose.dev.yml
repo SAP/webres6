@@ -126,7 +126,7 @@ services:
       - webres6-api
 
   selenium:
-    image: selenium/standalone-chromium:156.0.8078.79
+    image: selenium/standalone-chromium:156.0.8078.108
     container_name: webres6-selenium
     networks:
       - webres6-network
@@ -135,7 +135,7 @@ services:
     #   - "4444:4444"
 
   valkey:
-    image: valkey/valkey:9.1
+    image: valkey/valkey:9.2
     container_name: webres6-valkey
     networks:
       - webres6-network
