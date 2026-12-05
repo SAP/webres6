@@ -4,7 +4,7 @@
 **/*.egg-info/
 **/uv.lock
 */.coverage
-deploy/*-secret.yaml
+deploy
 local_cache/
 pyvenv.cfg
 api/public_suffix_list.dat
