@@ -160,15 +160,19 @@ def _trim_report(report: dict) -> dict:
         report["api_url"] = f"{WEBRES6_API_URL}/report/{rid}"
 
     for host in report.get("hosts", {}).values():
-        urls = host.pop("urls", None)
-        host["urls_count"] = len(urls) if urls is not None else 0
+        host.pop("urls", None)  # host-level urls removed in API ≥1.6.3; kept for old reports
 
         sans = host.pop("subject_alt_names", None)
         host["subject_alt_names_count"] = len(sans) if sans is not None else 0
 
+        urls_count = 0
         for ip_entry in host.get("ips", {}).values():
+            urls = ip_entry.pop("urls", None)
+            if urls is not None:
+                urls_count += len(urls)
             if "whois" in ip_entry:
                 ip_entry["whois"] = _collapse_whois(ip_entry["whois"])
+        host["urls_count"] = urls_count
 
         dns = host.get("dns")
         if isinstance(dns, dict):

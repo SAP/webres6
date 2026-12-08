@@ -610,7 +610,25 @@ class TestGenJsonEdgeCases(unittest.TestCase):
         ip_entry = result['hosts']['example.com']['ips']['not-an-ip']
         self.assertEqual(ip_entry['address_family'], 'None')
 
-    def test_error_report_structure(self):
+    def test_urls_aggregated_per_ip(self):
+        ip_obj = ip_address('2001:db8::1')
+        hosts = {'example.com': {
+            'local_part': '',
+            'domain_part': 'example.com',
+            'ips': {ip_obj: {
+                ('h2', 'TLSv1.3'): ['https://example.com/', 'https://example.com/style.css'],
+                ('h3', 'TLSv1.3'): ['https://example.com/'],
+            }},
+            'dns': {},
+            'subject_alt_names': set(),
+            'whois': {},
+        }}
+        result = self._gen(hosts)
+        ip_entry = result['hosts']['example.com']['ips']['2001:db8::1']
+        # deduplicated across protocols, sorted
+        self.assertEqual(ip_entry['urls'], ['https://example.com/', 'https://example.com/style.css'])
+
+
         from urllib.parse import urlparse
         url = urlparse('https://example.com')
         ts = datetime(2024, 1, 1, tzinfo=timezone.utc)
