@@ -163,7 +163,7 @@ def print_server_config(res):
 
 
 def gen_fancy_hostlist(hosts, original_host=None, show_proto=False,
-                         show_asn=True, show_asd=True, show_prfxinfo=False, report_id=None):
+                         show_asn=True, show_asd=True, show_prfxinfo=False, show_urls=False, report_id=None):
     """
     Generates a table of host names and IP addresses from the hosts dictionary.
     IPv4 addresses are colored red, IPv6 addresses are colored green.
@@ -259,6 +259,8 @@ def gen_fancy_hostlist(hosts, original_host=None, show_proto=False,
                 asd = info['ips'][ip]['whois'].get('asn_description', "") + " "
                 max_asd_length = max(max_asd_length, len(asd))
 
+            ip_urls = info['ips'][ip].get('urls', []) if show_urls else []
+
             if show_proto:
                 for tp, sp in info['ips'][ip]['transport']:
                     sp = "/"+sp if sp else ""
@@ -272,11 +274,15 @@ def gen_fancy_hostlist(hosts, original_host=None, show_proto=False,
                     asd = ""
                     ip_str = ""
                     ip_prfx = ""
+                if ip_urls:
+                    lines.append(ip_urls)
             else:
                 lines.append((hostname, local_part, domain_part, dns_part, dns_color, "", "", asn, asd, ip_str, ip_prfx, ip_color))
                 # Clear same parts to make the table clearer
                 local_part = ""
                 domain_part = ""
+                if ip_urls:
+                    lines.append(ip_urls)
 
         # append successful-but-unused Happy Eyeballs connections: a connection of
         # that family/IP was established during the race but not used to serve any
@@ -311,11 +317,17 @@ def gen_fancy_hostlist(hosts, original_host=None, show_proto=False,
     rule_length = max_local_length + max_domain_length + max_dns_length + max_tp_length + max_sp_length + max_asn_length + max_asd_length + max_ip_length + 2
     max_proto_length = max_tp_length + max_sp_length
     max_asx_length = max_asn_length + max_asd_length
+    url_col_offset = max_local_length + max_domain_length + 1 + max_dns_length
     yield(rule_length)
     yield("-" * rule_length)
     yield(f"{'Hostname':<{max_local_length+max_domain_length}} {'DNS':<{max_dns_length}.{max_dns_length}}{'Proto':<{max_proto_length}.{max_proto_length}} {'AS':<{max_asx_length}.{max_asx_length}}{'IP Address':<{max_ip_length}}")
     yield("-" * rule_length)
-    for hostname, local_part, domain_part, dns_part, dns_color, tp, sp, asn, asd, ip, prfx, ip_color in lines:
+    for line in lines:
+        if isinstance(line, list):
+            for url in line:
+                yield(f"{' ' * url_col_offset}{color['local_part']}↳ {url}{color['reset']}")
+            continue
+        hostname, local_part, domain_part, dns_part, dns_color, tp, sp, asn, asd, ip, prfx, ip_color = line
         # Format for length
         local_part  = f"{local_part:>{max_local_length}}"
         domain_part = f"{domain_part:<{max_domain_length}}"
@@ -404,7 +416,7 @@ def display_results(res, args):
     # generate output
     output_lines = gen_fancy_hostlist(res.get('hosts', {}), original_host=urlparse(args.url).hostname,
                                     show_proto=not(args.hide_proto), show_prfxinfo = args.show_network,
-                                    show_asn=args.show_asn, show_asd=args.show_asd, report_id=res.get('ID'))
+                                    show_asn=args.show_asn, show_asd=args.show_asd, show_urls=args.show_urls, report_id=res.get('ID'))
     width = next(output_lines)  # first line is rule length
 
     # print screenshot if available
@@ -450,6 +462,7 @@ def main():
     parser.add_argument("-a", "--show-asn", action="store_true", help="Show AS Number column")
     parser.add_argument("-A", "--show-asd", action="store_true", help="Show AS Description column")
     parser.add_argument("-n", "--show-network", action="store_true", help="Show whois network name")
+    parser.add_argument("-u", "--show-urls", action="store_true", help="Show URLs loaded per IP address")
     parser.add_argument("-p", "--private", action="store_true", help="Do not add test result to server scoreboard")
     parser.add_argument("-q", "--quiet", action="store_true", help="Do not print the host list to stdout")
     parser.add_argument("-v", "--version", action="version", version=f"%(prog)s {webres6_version}")

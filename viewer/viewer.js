@@ -355,9 +355,14 @@ function renderHostsTable(data, hostsContainer) {
       row.addClass('host-info-block');
       row.addClass('hide');
       row.append($('<td colspan=8>').append(hostInfoDiv));
-      if (info.urls && info.urls.length) {
+      if ((info.urls && info.urls.length) || Object.values(info.ips).some(ipInfo => ipInfo.urls && ipInfo.urls.length)) {
         hostInfoDiv.append('<strong>URLs</strong>');
         let urlList = $('<ul class="urls">');
+        $.each(info.ips, function(ip, ipInfo) {
+          $.each(ipInfo.urls, function(i, url) {
+            urlList.append($('<li>').text(url));
+          });
+        });
         $.each(info.urls, function(i, url) {
           urlList.append($('<li>').text(url));
         });

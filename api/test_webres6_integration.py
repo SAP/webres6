@@ -239,7 +239,8 @@ class TestCrawlAndAnalyze(unittest.TestCase):
         entry = hosts[main]
         self.assertIn('happy_eyeballs', entry)
         self.assertIn('ips', entry)
-        self.assertIsInstance(entry['urls'], list)
+        for ip_entry in entry['ips'].values():
+            self.assertIsInstance(ip_entry.get('urls', []), list)
 
     def test_happy_eyeballs_in_report(self):
         for name, entry in self.report['hosts'].items():

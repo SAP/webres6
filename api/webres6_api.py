@@ -39,7 +39,7 @@ import webres6_nat64  # noqa: F401 — applies NAT64 monkey-patch to IPv6Address
 from webres6_stackoverflow import TracedThreadPoolExecutor
 
 # config/flag variables
-webres6_version   = "1.12.0"
+webres6_version   = "1.13.0"
 debug_whois       = 'whois'    in getenv("DEBUG", '').lower().split(',')
 debug_hostinfo    = 'hostinfo' in getenv("DEBUG", '').lower().split(',')
 debug_flask       = 'flask'    in getenv("DEBUG", '').lower().split(',')
@@ -463,7 +463,8 @@ def gen_json(url, domain=None, hosts={}, ipv6_only_ready=None, score=None, http_
         return {
             'address_family': address_family,
             'transport': [ [tp , sp] for tp, sp in v['ips'][ip] ],
-            'whois': v['whois'].get(ip, None) if v.get('whois', None) else None
+            'whois': v['whois'].get(ip, None) if v.get('whois', None) else None,
+            'urls': sorted({u for urls in v['ips'][ip].values() for u in urls})
         }
 
     return { 'ID': report_id,
@@ -481,8 +482,6 @@ def gen_json(url, domain=None, hosts={}, ipv6_only_ready=None, score=None, http_
              'hosts': { k: {
                  'local_part': str(v['local_part']),
                  'domain_part': str(v['domain_part']),
-                 'urls': sorted({u for proto_urls in v['ips'].values()
-                                   for urls in proto_urls.values() for u in urls}),
                  'ips': {
                      str(ip): gen_json_ips(ip, v) for ip in v['ips']
                  },
