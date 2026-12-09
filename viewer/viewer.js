@@ -136,16 +136,6 @@ function renderData(data, domContainer, overview, apiBase=getAPIBase()) {
       ipv6ScoreStatus.find('.percentage').text(`${(data.ipv6_score * 100).toFixed(1)}%`);
       overview.append(ipv6ScoreStatus);
     }
-    // IPv6-Only Score
-    if (data.ipv6_only_score !== null) {
-      const scoreStatus = $('#results-template .overview .status.ipv6only-score').clone();
-      scoreStatus.find('meter').attr('value', (data.ipv6_only_score));
-      scoreStatus.find('.percentage').text(`${(data.ipv6_only_score * 100).toFixed(1)}%`);
-      scoreStatus.on('click', function() {
-        $('.hidden-score').toggleClass('hide');
-      });
-      overview.append(scoreStatus);
-    }
     // IPv6-Only HTTP Score
     if (data.ipv6_only_http_score !== null) {
       const httpScoreStatus = $('#results-template .overview .status.ipv6only-http-score').clone();
@@ -159,6 +149,16 @@ function renderData(data, domContainer, overview, apiBase=getAPIBase()) {
       dnsScoreStatus.find('meter').attr('value', (data.ipv6_only_dns_score));
       dnsScoreStatus.find('.percentage').text(`${(data.ipv6_only_dns_score * 100).toFixed(1)}%`);
       overview.append(dnsScoreStatus);
+    }
+    // IPv6-Only Score
+    if (data.ipv6_only_score !== null) {
+      const scoreStatus = $('#results-template .overview .status.ipv6only-score').clone();
+      scoreStatus.find('meter').attr('value', (data.ipv6_only_score));
+      scoreStatus.find('.percentage').text(`${(data.ipv6_only_score * 100).toFixed(1)}%`);
+      scoreStatus.on('click', function() {
+        $('.hidden-score').toggleClass('hide');
+      });
+      overview.append(scoreStatus);
     }
     // Status
     let v6status;
