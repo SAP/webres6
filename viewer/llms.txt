@@ -4,6 +4,10 @@
 > Chromium via Selenium, captures each resource's remote IP address, runs an
 > IPv6-only-strict DNS probe (Unbound), and produces a structured JSON report
 > with per-host readiness scores, optional screenshots, and WHOIS data.
+> Top-level scores: `ipv6_score` (share of resources actually loaded over IPv6),
+> `ipv6_only_score` (share of resources loadable from hosts that are IPv6-only),
+> `ipv6_only_http_score` (HTTP perspective of ipv6_only_score),
+> `ipv6_only_dns_score` (DNS perspective of ipv6_only_score).
 
 This page is a JavaScript single-page application. Crawling it directly
 yields no useful content beyond what is described here. Use the MCP or REST

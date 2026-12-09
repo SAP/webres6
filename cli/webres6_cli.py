@@ -408,10 +408,13 @@ def display_results(res, args):
     if res.get('url'):
         print(f"URL: {res['url']}")
 
-    if score := res.get('ipv6_only_score'): 
-        http_score = f"HTTP: {res.get('ipv6_only_http_score')*100:.1f}%" if res.get('ipv6_only_http_score') else None
-        dns_score = f"DNS: {res.get('ipv6_only_dns_score')*100:.1f}%" if res.get('ipv6_only_dns_score') else None
+    if (score := res.get('ipv6_only_score')) is not None:
+        http_score = f"HTTP: {res.get('ipv6_only_http_score')*100:.1f}%" if res.get('ipv6_only_http_score') is not None else None
+        dns_score = f"DNS: {res.get('ipv6_only_dns_score')*100:.1f}%" if res.get('ipv6_only_dns_score') is not None else None
         print(f"IPv6-Only score: {score*100:.1f}% ({', '.join(filter(None, [http_score, dns_score]))})")
+
+    if (ipv6_score := res.get('ipv6_score')) is not None:
+        print(f"IPv6 score: {ipv6_score*100:.1f}%")
 
     # generate output
     output_lines = gen_fancy_hostlist(res.get('hosts', {}), original_host=urlparse(args.url).hostname,

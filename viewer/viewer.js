@@ -129,6 +129,37 @@ function renderData(data, domContainer, overview, apiBase=getAPIBase()) {
     }
     overview.append(errStatus);
   } else {
+    // IPv6 Score
+    if (data.ipv6_score != null) {
+      const ipv6ScoreStatus = $('#results-template .overview .status.ipv6-score').clone();
+      ipv6ScoreStatus.find('meter').attr('value', data.ipv6_score);
+      ipv6ScoreStatus.find('.percentage').text(`${(data.ipv6_score * 100).toFixed(1)}%`);
+      overview.append(ipv6ScoreStatus);
+    }
+    // IPv6-Only Score
+    if (data.ipv6_only_score !== null) {
+      const scoreStatus = $('#results-template .overview .status.ipv6only-score').clone();
+      scoreStatus.find('meter').attr('value', (data.ipv6_only_score));
+      scoreStatus.find('.percentage').text(`${(data.ipv6_only_score * 100).toFixed(1)}%`);
+      scoreStatus.on('click', function() {
+        $('.hidden-score').toggleClass('hide');
+      });
+      overview.append(scoreStatus);
+    }
+    // IPv6-Only HTTP Score
+    if (data.ipv6_only_http_score !== null) {
+      const httpScoreStatus = $('#results-template .overview .status.ipv6only-http-score').clone();
+      httpScoreStatus.find('meter').attr('value', (data.ipv6_only_http_score));
+      httpScoreStatus.find('.percentage').text(`${(data.ipv6_only_http_score * 100).toFixed(1)}%`);
+      overview.append(httpScoreStatus);
+    }
+    // IPv6-Only DNS Score
+    if (data.ipv6_only_dns_score !== null) {
+      const dnsScoreStatus = $('#results-template .overview .status.ipv6only-dns-score').clone();
+      dnsScoreStatus.find('meter').attr('value', (data.ipv6_only_dns_score));
+      dnsScoreStatus.find('.percentage').text(`${(data.ipv6_only_dns_score * 100).toFixed(1)}%`);
+      overview.append(dnsScoreStatus);
+    }
     // Status
     let v6status;
     if (data.ipv6_only_ready === true) {
@@ -139,30 +170,6 @@ function renderData(data, domContainer, overview, apiBase=getAPIBase()) {
       v6status = $('#results-template .overview .status.ipv6only-unknown').clone();
     }
     overview.append(v6status);
-  }
-  // IPv6-Only HTTP Score
-  if (data.ipv6_only_score !== null) {
-    const scoreStatus = $('#results-template .overview .status.ipv6only-score').clone();
-    scoreStatus.find('meter').attr('value', (data.ipv6_only_score));
-    scoreStatus.find('.percentage').text(`${(data.ipv6_only_score * 100).toFixed(1)}%`);
-    scoreStatus.on('click', function() {
-      $('.hidden-score').toggleClass('hide');
-    });
-    overview.append(scoreStatus);
-  }
-  // IPv6-Only HTTP Score
-  if (data.ipv6_only_http_score !== null) {
-    const httpScoreStatus = $('#results-template .overview .status.ipv6only-http-score').clone();
-    httpScoreStatus.find('meter').attr('value', (data.ipv6_only_http_score));
-    httpScoreStatus.find('.percentage').text(`${(data.ipv6_only_http_score * 100).toFixed(1)}%`);
-    overview.append(httpScoreStatus);
-  }
-  // IPv6-Only DNS Score
-  if (data.ipv6_only_dns_score !== null) {
-    const dnsScoreStatus = $('#results-template .overview .status.ipv6only-dns-score').clone();
-    dnsScoreStatus.find('meter').attr('value', (data.ipv6_only_dns_score));
-    dnsScoreStatus.find('.percentage').text(`${(data.ipv6_only_dns_score * 100).toFixed(1)}%`);
-    overview.append(dnsScoreStatus);
   }
   // add screenshot if present
   if (data.screenshot) {

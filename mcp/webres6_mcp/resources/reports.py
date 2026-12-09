@@ -33,6 +33,7 @@ async def report_summary(report_id: str) -> dict:
         "url": full.get("url"),
         "domain": full.get("domain"),
         "ipv6_only_ready": full.get("ipv6_only_ready"),
+        "ipv6_score": full.get("ipv6_score"),
         "ipv6_only_score": full.get("ipv6_only_score"),
         "ipv6_only_http_score": full.get("ipv6_only_http_score"),
         "ipv6_only_dns_score": full.get("ipv6_only_dns_score"),

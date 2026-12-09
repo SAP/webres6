@@ -39,7 +39,7 @@ for key, value in test_env.items():
 # Import the API module
 import webres6_api
 
-from webres6_api import create_webres6_app, check_component_health, gen_report_id, gen_json, get_ipv6_only_score
+from webres6_api import create_webres6_app, check_component_health, gen_report_id, gen_json, get_ipv6_only_score, get_ipv6_score
 
 
 class TestWebres6APIEndpoints(unittest.TestCase):
@@ -295,8 +295,8 @@ class TestReportGeneration(unittest.TestCase):
         ts = datetime.now(timezone.utc)
 
         result = gen_json(url, domain='example.com', hosts={},
-                         ipv6_only_ready=True, score=1.0,
-                         http_score=1.0, dns_score=1.0,
+                         ipv6_only_ready=True, ipv6_only_score=1.0,
+                         ipv6_only_http_score=1.0, ipv6_only_dns_score=1.0,
                          report_id='test-report-id',
                          timestamp=ts)
 
@@ -397,6 +397,48 @@ class TestIPv6Scoring(unittest.TestCase):
 
         self.assertEqual(http_score, 1.0)  # IPv6 Happy Eyeballs connection succeeded
         self.assertTrue(ready)
+
+
+class TestGetIpv6Score(unittest.TestCase):
+    """Test get_ipv6_score: share of resources loaded over native IPv6"""
+
+    def test_empty_hosts_returns_none(self):
+        self.assertIsNone(get_ipv6_score({}, 'example.com'))
+
+    def test_all_ipv6_returns_1(self):
+        hosts = {'example.com': {
+            'ips': {ip_address('2001:db8::1'): {('h2', None): ['https://example.com/', 'https://example.com/style.css']}},
+        }}
+        self.assertEqual(get_ipv6_score(hosts, 'example.com'), 1.0)
+
+    def test_all_ipv4_returns_0(self):
+        hosts = {'example.com': {
+            'ips': {ip_address('192.0.2.1'): {('h2', None): ['https://example.com/']}},
+        }}
+        self.assertEqual(get_ipv6_score(hosts, 'example.com'), 0.0)
+
+    def test_mixed_returns_fraction(self):
+        hosts = {
+            'ipv6.example.com': {
+                'ips': {ip_address('2001:db8::1'): {('h2', None): ['https://ipv6.example.com/img.png']}},
+            },
+            'ipv4.example.com': {
+                'ips': {ip_address('192.0.2.1'): {('h2', None): ['https://ipv4.example.com/script.js']}},
+            },
+        }
+        self.assertEqual(get_ipv6_score(hosts, 'ipv6.example.com'), 0.5)
+
+    def test_nat64_does_not_count_as_ipv6(self):
+        hosts = {'nat64.example.com': {
+            'ips': {ip_address('64:ff9b::192.0.2.1'): {('h2', None): ['https://nat64.example.com/']}},
+        }}
+        self.assertEqual(get_ipv6_score(hosts, 'nat64.example.com'), 0.0)
+
+    def test_ipv4_mapped_does_not_count_as_ipv6(self):
+        hosts = {'example.com': {
+            'ips': {ip_address('::ffff:192.0.2.1'): {('h2', None): ['https://example.com/']}},
+        }}
+        self.assertEqual(get_ipv6_score(hosts, 'example.com'), 0.0)
 
 
 class TestAuthorizationCheck(unittest.TestCase):

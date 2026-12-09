@@ -856,9 +856,10 @@ class Scoreboard:
             'ts': report.get('ts', None),
             'url': report.get('url', None),
             'domain': report.get('domain', None),
-            'ipv6_only_score': report.get('ipv6_only_score', 0),
-            'ipv6_only_dns_score': report.get('ipv6_only_dns_score', 0),
-            'ipv6_only_http_score': report.get('ipv6_only_http_score', 0),
+            'ipv6_score': report.get('ipv6_score', None),
+            'ipv6_only_score': report.get('ipv6_only_score', None),
+            'ipv6_only_dns_score': report.get('ipv6_only_dns_score', None),
+            'ipv6_only_http_score': report.get('ipv6_only_http_score', None),
             'ipv6_only_ready': report.get('ipv6_only_ready', False),
         }
 
