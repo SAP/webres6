@@ -39,7 +39,7 @@ import webres6_nat64  # noqa: F401 — applies NAT64 monkey-patch to IPv6Address
 from webres6_stackoverflow import TracedThreadPoolExecutor
 
 # config/flag variables
-webres6_version   = "1.13.0"
+webres6_version   = "1.14.0"
 debug_whois       = 'whois'    in getenv("DEBUG", '').lower().split(',')
 debug_hostinfo    = 'hostinfo' in getenv("DEBUG", '').lower().split(',')
 debug_flask       = 'flask'    in getenv("DEBUG", '').lower().split(',')
@@ -379,7 +379,7 @@ def add_whois_info(hosts, log_prefix=''):
 
 
 def get_ipv6_only_score(hosts, main_hostname):
-    """ Checks if any host in the dictionary has an IPv4 address.
+    """ Checks the share of IPv6-only ready resources
     """
 
     if not hosts or len(hosts) == 0:
@@ -396,8 +396,8 @@ def get_ipv6_only_score(hosts, main_hostname):
         # calculate http score — a host is IPv6-capable if Happy Eyeballs established
         # (or used) an IPv6 connection, or (fallback) it served from a native IPv6 IP
         has_ipv6 = bool(info.get('happy_eyeballs', {}).get('ipv6_succeeded'))
-        resources = len({u for proto_urls in info.get('ips', {}).values()
-                           for urls in proto_urls.values() for u in urls})
+        resources = len([u for proto_urls in info.get('ips', {}).values()
+                           for urls in proto_urls.values() for u in urls])
         resources_total += resources
         for ip in info.get('ips', []):
             if not is_ip(ip):
@@ -437,8 +437,24 @@ def get_ipv6_only_score(hosts, main_hostname):
 
     return overall_score, http_score, dns_score, ipv6_only_ready
 
+def get_ipv6_score(hosts, main_hostname):
+    """ Calculate the share of resources loaded over IPv6
+    """
+    resources_total = 0
+    resources_ipv6 = 0
+    for hostname, info in hosts.items():
+        for ip, ip_info in info.get('ips', {}).items():
+            resources = len([u for proto_urls in ip_info.values() for u in proto_urls])
+            resources_total += resources
+            if not is_ip(ip):
+                continue
+            elif ip.version == 6 and not ip.is_nat64() and not ip.ipv4_mapped:
+                resources_ipv6 += resources
 
-def gen_json(url, domain=None, hosts={}, ipv6_only_ready=None, score=None, http_score=None, dns_score=None, screenshot=None,
+    return resources_ipv6 / resources_total if resources_total > 0 else None
+
+
+def gen_json(url, domain=None, hosts={}, ipv6_only_ready=None, ipv6_only_score=None, ipv6_only_http_score=None, ipv6_only_dns_score=None, ipv6_score=None, screenshot=None,
              report_id=None, timestamp=datetime.now(timezone.utc), timings=None, extension=None, browser_info=None, scoreboard_entry=False,
              error=None, error_code=200):
     """ prepare the hosts dictionary to be dumped as a JSON object.
@@ -475,10 +491,11 @@ def gen_json(url, domain=None, hosts={}, ipv6_only_ready=None, score=None, http_
              'ts': timestamp,
              'url': url.geturl(),
              'domain': domain,
+             'ipv6_score': ipv6_score,
              'ipv6_only_ready': ipv6_only_ready,
-             'ipv6_only_score': score,
-             'ipv6_only_http_score': http_score,
-             'ipv6_only_dns_score': dns_score,
+             'ipv6_only_score': ipv6_only_score,
+             'ipv6_only_http_score': ipv6_only_http_score,
+             'ipv6_only_dns_score': ipv6_only_dns_score,
              'hosts': { k: {
                  'local_part': str(v['local_part']),
                  'domain_part': str(v['domain_part']),
@@ -618,8 +635,8 @@ def crawl_and_analyze_url(url, wait, timeout, scoreboard_entry, ext,
     next_phase('finalize', share=0.02)
 
     # report statistics
-    score, http_score, dns_score, ipv6_only_ready = get_ipv6_only_score(hosts, url.hostname)
-    print(f"{lp}website is {'' if ipv6_only_ready else 'NOT '}ipv6-only ready (overall={f"{score*100:.1f}%" if score is not None else 'N/A'}, http={f"{http_score*100:.1f}%" if http_score is not None else 'N/A'}, dns={f"{dns_score*100:.1f}%" if dns_score is not None else 'N/A'})", file=sys.stderr)
+    ipv6_only_score, ipv6_only_http_score, ipv6_only_dns_score, ipv6_only_ready = get_ipv6_only_score(hosts, url.hostname)
+    print(f"{lp}website is {'' if ipv6_only_ready else 'NOT '}ipv6-only ready (overall={f"{ipv6_only_score*100:.1f}%" if ipv6_only_score is not None else 'N/A'}, http={f"{ipv6_only_http_score*100:.1f}%" if ipv6_only_http_score is not None else 'N/A'}, dns={f"{ipv6_only_dns_score*100:.1f}%" if ipv6_only_dns_score is not None else 'N/A'})", file=sys.stderr)
     if ipv6_only_ready is True:
         webres6_tested_results.labels(result='ipv6_only_ready').inc()
         span.set_attribute("webres6.ipv6_only_ready", True)
@@ -627,20 +644,26 @@ def crawl_and_analyze_url(url, wait, timeout, scoreboard_entry, ext,
         webres6_tested_results.labels(result='not_ipv6_only_ready').inc()
         span.set_attribute("webres6.ipv6_only_ready", False)
 
-    if http_score is not None:
-        webres6_scores_total.labels(score_type='http').observe(http_score)
-        span.set_attribute("webres6.http_score", http_score)
-    if dns_score is not None:
-        webres6_scores_total.labels(score_type='dns').observe(dns_score)
-        span.set_attribute("webres6.dns_score", dns_score)
-    if score is not None:
-        webres6_scores_total.labels(score_type='overall').observe(score)
-        span.set_attribute("webres6.overall_score", score)
+    if ipv6_only_http_score is not None:
+        webres6_scores_total.labels(score_type='ipv6_only_http').observe(ipv6_only_http_score)
+        span.set_attribute("webres6.ipv6_only_http_score", ipv6_only_http_score)
+    if ipv6_only_dns_score is not None:
+        webres6_scores_total.labels(score_type='ipv6_only_dns').observe(ipv6_only_dns_score)
+        span.set_attribute("webres6.ipv6_only_dns_score", ipv6_only_dns_score)
+    if ipv6_only_score is not None:
+        webres6_scores_total.labels(score_type='ipv6_only_overall').observe(ipv6_only_score)
+        span.set_attribute("webres6.ipv6_only_score", ipv6_only_score)
+
+    ipv6_score = get_ipv6_score(hosts, url.hostname)
+    if ipv6_score is not None:
+        webres6_scores_total.labels(score_type='ipv6').observe(ipv6_score)
+        span.set_attribute("webres6.ipv6_score", ipv6_score)
+    print(f"{lp}ipv6 score: {f'{ipv6_score*100:.1f}%' if ipv6_score is not None else 'N/A'}", file=sys.stderr)
 
     # generate final report
     _, domain = split_hostname(url.hostname)
     report = gen_json(url, domain=domain, report_id=report_id, hosts=hosts, ipv6_only_ready=ipv6_only_ready,
-                    score=score, http_score=http_score, dns_score=dns_score,
+                    ipv6_only_dns_score=ipv6_only_dns_score, ipv6_only_http_score=ipv6_only_http_score, ipv6_only_score=ipv6_only_score, ipv6_score=ipv6_score,
                     screenshot=screenshot, timestamp=ts, extension=ext, scoreboard_entry=scoreboard_entry, browser_info=browser_info, timings=timings)
 
     # call extension finalization if needed

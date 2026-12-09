@@ -81,6 +81,7 @@ common_hints = """
       "url": str,                   # crawled URL
       "domain": str,                # eTLD+1
       "ipv6_only_ready": bool,      # true only if ALL hosts are IPv6-only ready
+      "ipv6_score": float | None,   # fraction of resources actually loaded over IPv6 (0.0–1.0); null when no resources
       "ipv6_only_score": float,     # fraction of resources from IPv6-only hosts (0.0–1.0)
       "ipv6_only_http_score": float,# score based on observed HTTP connections only
       "ipv6_only_dns_score": float, # score based on DNS resolution only
