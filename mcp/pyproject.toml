@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 dependencies = [
     "mcp[cli]==2.3.0",
     "httpx==0.29.0",
-    "hishel[httpx,async]==2.0.0",
+    "hishel[httpx,async]==2.1.0",
 ]
 
 [project.scripts]
